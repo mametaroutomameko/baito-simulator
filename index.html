@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>アルバイト減額シミュレーター</title>
+<meta name="claude:search" content="職業訓練中に失業保険（雇用保険の基本手当）を受けながらアルバイトをしたときの支給額を計算するシミュレーター。アルバイト日数・時給・労働時間・在籍時賃金日額・基本手当日額・交通費を入れると、4時間未満と4時間以上それぞれの計算式に数字を当てはめて支給額を表示する。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a money tool, calm and exact
+   IDEA a payslip: the formula written out with your numbers in it
+   PICTURE the certification period as a strip of days, alba days vs normal days, with the total above
+   COLOUR warm peach ground, cocoa ink, persimmon for alba days, sunflower for normal days; night #221a15
+   TYPE Zen Maru Gothic (rounded, friendly)
+   LAYOUT laptop: inputs left, total + strip + formula right; phone: result first */
+:root{color-scheme:light dark;--bg:light-dark(#fdf1e4,#221a15);--card:light-dark(#fffaf4,#2d231c);--ink:light-dark(#4a3128,#f7eadf);--mute:light-dark(#8a6656,#c9ab98);--line:light-dark(#f0d6bf,#4a3a2f);--or:light-dark(#e8692e,#f58a4f);--sun:light-dark(#f2ae3d,#d99a35);--tint:light-dark(#fde3cf,#3a2a20);--tint2:light-dark(#fcecc4,#352b1a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Zen Maru Gothic","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.1;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance;font-weight:700;word-break:auto-phrase}
+h2{font-size:22px;line-height:1.3;margin:0 0 10px}
+.lead{color:var(--mute);margin:0 0 24px;max-width:62ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:20px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 2px 0 var(--line)}
+label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+.in{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--bg);height:44px;padding:0 10px}
+.in:focus-within{outline:2px solid var(--or);outline-offset:1px}
+.in input{flex:1;border:0;background:transparent;color:var(--ink);font:500 16px "Zen Maru Gothic",sans-serif;text-align:right;outline:0;width:100%}
+.in span{color:var(--mute);font-size:14px;margin-left:6px;white-space:nowrap}
+.hint{font-size:13px;color:var(--mute);margin:4px 0 0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sec{font-weight:700;font-size:15px;margin:22px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.auto{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;margin-top:10px;padding:10px 14px;border-radius:12px;background:var(--tint2);font-size:14px;color:var(--mute)}
+.auto output{font-weight:700;font-size:17px;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.in select{flex:1;border:0;background:transparent;color:var(--ink);font:500 16px "Zen Maru Gothic",sans-serif;outline:0;height:100%;cursor:pointer}
+.in select option{background:var(--card);color:var(--ink)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.tabs button{all:unset;cursor:pointer;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:15px;font-weight:500;display:inline-flex;align-items:center}
+.tabs button[aria-selected=true]{background:var(--or);border-color:var(--or);color:#fff}
+.tabs button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.entry{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end}
+.btn.go{margin:0;background:var(--or);border-color:var(--or);color:#fff;font-weight:700}
+.btn.go:hover{border-color:var(--ink)}
+#rows{margin-top:14px}
+.drow{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto 44px;gap:8px;align-items:center;padding:4px 0;border-bottom:1px dashed var(--line)}
+.drow .dt{font-variant-numeric:tabular-nums;font-size:15px}
+.drow .tag{font-size:13px;padding:2px 10px;border-radius:999px;background:var(--tint);white-space:nowrap}
+.drow.o .tag{background:var(--tint2)}
+.empty{padding:12px 14px;border:1px dashed var(--line);border-radius:12px}
+.drow .n{font-weight:700;text-align:center;border-radius:999px;background:var(--tint);height:30px;line-height:30px;font-size:14px}
+.drow.o .n{background:var(--tint2)}
+.drow .x{all:unset;cursor:pointer;width:44px;height:44px;text-align:center;border-radius:50%;color:var(--mute);font-size:20px}
+.drow .x:hover{background:var(--tint)}.drow .x:focus-visible{outline:2px solid var(--or)}
+.btn.add{margin-top:4px}
+.f .o .v{color:var(--mute)}
+.auto.warn{outline:2px solid var(--or)}
+.sec:first-child{margin-top:0;padding-top:0;border:0}
+.mode{display:inline-block;font-weight:700;padding:4px 14px;border-radius:999px;font-size:15px;margin-bottom:10px;background:color-mix(in srgb,var(--or) 16%,transparent);color:var(--or)}
+.mode.over{background:var(--tint2);color:var(--ink)}
+.big{font-size:clamp(44px,7vw,72px);font-weight:700;letter-spacing:-.03em;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.big small{font-size:.35em;font-weight:500;margin-left:4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.f{margin-top:20px;border-top:1px solid var(--line)}
+.f .l{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:10px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.f .t{font-size:14px;color:var(--mute)}
+.f .x{font-size:15px;overflow-wrap:anywhere}
+.f .v{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right;grid-row:1/3;grid-column:2;align-self:center}
+.f .tot{border-bottom:2px solid var(--ink)}
+.f .tot .v{font-size:20px}
+.cmp{margin-top:16px;font-size:14px;color:var(--mute)}
+.cmp b{color:var(--ink)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));gap:16px}
+.rules .k{font-weight:700;color:var(--or);margin-bottom:8px}
+.rules .k.o{color:light-dark(#b9791a,var(--sun))}
+.rules .panel{background:var(--tint);border-color:transparent;box-shadow:none}
+.rules .panel+.panel{background:var(--tint2)}
+.rules .eq span{background:var(--card)}
+.sim{margin-top:36px}
+h2::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--or);margin-right:10px;vertical-align:3px}
+.eq{font-size:15px;line-height:1.9;margin:0}
+.eq span{display:block;padding:6px 10px;background:var(--bg);border-radius:6px;margin-bottom:6px}
+.note{font-size:14px;color:var(--mute);max-width:80ch;margin-top:20px}
+.note li{margin-bottom:6px}
+.btn{all:unset;cursor:pointer;height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:14px;display:inline-flex;align-items:center;margin-top:16px}
+.btn:hover{border-color:var(--ink)}.btn:focus-visible{outline:2px solid var(--or)}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}#f{order:-1}}
+</style>
+</head>
+<body>
+<section class="band">
+  <h1>職業訓練中のアルバイト、手当はいくらになる？</h1>
+  <p class="lead">アルバイト日数・時給・在籍時賃金日額などを入れると、この計算式に数字を当てはめて認定期間の支給額を出します。初期値は例です。</p>
+
+  <h2>計算式</h2>
+  <div class="rules">
+    <div class="panel">
+      <div class="k">1日4時間未満のアルバイト</div>
+      <p class="eq">
+        <span>在籍時賃金日額 − アルバイトの日額 ＝ アルバイトした日の支給額</span>
+        <span>アルバイトした日の支給額 × アルバイトした日数 ＋ 基本手当日額 × アルバイトしていない日数 ＝ 支給額</span>
+        <span>＋ 交通費</span>
+      </p>
+      <p class="hint">アルバイトの日額 ＝ 時給 × 1日の労働時間</p>
+    </div>
+    <div class="panel">
+      <div class="k o">1日4時間以上のアルバイト</div>
+      <p class="eq">
+        <span>基本手当日額 × アルバイトしていない日数 ＝ 支給額</span>
+        <span>＋ 交通費</span>
+      </p>
+      <p class="hint">アルバイトした日は手当が出ません。</p>
+    </div>
+  </div>
+
+  <h2 class="sim">シミュレーション</h2>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tab-simple" aria-selected="true">まとめて入力</button>
+    <button type="button" role="tab" id="tab-mixed" aria-selected="false">1日ずつ入力（4時間未満と以上のミックス）</button>
+  </div>
+  <div class="grid">
+    <div class="panel res">
+      <span class="mode" id="mode"></span>
+      <div class="big" id="total"></div>
+      <div class="hint" id="sub"></div>
+      <div class="f" id="f2"></div>
+    </div>
+    <form class="panel" id="f" autocomplete="off">
+      <div class="sec">日数</div>
+      <div class="row2">
+        <div><label for="month">月</label><div class="in"><select id="month"><option value="">選ばない</option></select></div></div>
+        <div><label for="period">認定期間（1か月）の日数</label><div class="in"><input id="period" inputmode="numeric" value="28"><span>日</span></div></div>
+      </div>
+      <p class="hint">月を選ぶと日数が自動で入ります（1月なら31日、2月なら28日）。日数は手入力でも変えられます。</p>
+      <div class="only-simple">
+        <label for="days">アルバイト日数</label>
+        <div class="in"><input id="days" inputmode="numeric" value="6"><span>日</span></div>
+      </div>
+      <div class="auto"><span>アルバイトしていない日数（自動）</span><output id="restOut" for="period days"></output></div>
+
+      <div class="only-simple">
+        <div class="sec">アルバイト</div>
+        <div class="row2">
+          <div><label for="hrs">1日の労働時間</label><div class="in"><input id="hrs" inputmode="decimal" value="3"><span>時間</span></div></div>
+          <div><label for="rate">アルバイト時給</label><div class="in"><input id="rate" inputmode="numeric" value="1100"><span>円</span></div></div>
+        </div>
+      </div>
+
+      <div class="only-mixed" hidden>
+        <div class="sec">アルバイトした日（1日ずつ）</div>
+        <div class="entry">
+          <div><label for="newh">労働時間</label><div class="in"><input id="newh" inputmode="decimal" placeholder="例 3"><span>時間</span></div></div>
+          <div><label for="newr">時給</label><div class="in"><input id="newr" inputmode="numeric" value="1100"><span>円</span></div></div>
+          <button class="btn go" id="addRow" type="button">追加</button>
+        </div>
+        <p class="hint" id="addErr" hidden>労働時間と時給を入れてから「追加」を押してください。</p>
+        <div id="rows"></div>
+        <p class="hint">4時間以上の日は自動で「4時間以上」の式になります。</p>
+      </div>
+
+      <div class="sec">手当</div>
+      <label for="wage">在籍時賃金日額</label>
+      <div class="in"><input id="wage" inputmode="numeric" value="8000"><span>円</span></div>
+      <label for="daily">基本手当日額（基本給付日額）を入力</label>
+      <div class="in"><input id="daily" inputmode="numeric" value="5200"><span>円</span></div>
+      <p class="hint">どちらも雇用保険受給資格者証に載っています。</p>
+      <label for="trans">交通費</label>
+      <div class="in"><input id="trans" inputmode="numeric" value="12000"><span>円</span></div>
+      <p class="hint">交通費は認定期間分の合計（通所手当など）。</p>
+      <button class="btn" id="reset" type="button">例に戻す</button>
+    </form>
+
+  </div>
+</section>
+
+<section class="band notes">
+  <ul class="note">
+    <li>この計算式はハローワークで確認した内容です。</li>
+    <li>週20時間以上働くと「就職」扱いになる場合があります。アルバイトをした日は必ず失業認定申告書に書いてください。</li>
+    <li>金額は目安です。</li>
+  </ul>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const yen=n=>Math.round(n).toLocaleString('ja-JP');
+const num=v=>{const n=parseFloat(String(v).replace(/[０-９．]/g,c=>c==='．'?'.':String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[,，円\s]/g,''));return isFinite(n)&&n>0?n:0};
+const MDAYS=[31,28,31,30,31,30,31,31,30,31,30,31];
+$('month').insertAdjacentHTML('beforeend',MDAYS.map((d,i)=>`<option value="${i+1}">${i+1}月（${d}日）</option>`).join(''));
+const IDS=['month','days','hrs','rate','wage','daily','period','trans'];
+const DEF={month:'',days:6,hrs:3,rate:1100,wage:8000,daily:5200,period:28,trans:12000};
+const DED=1391;
+try{const s=JSON.parse(localStorage.getItem('ui-baito2')||'null');if(s)IDS.forEach(k=>{if(s[k]!=null)$(k).value=s[k]})}catch(e){}
+
+let tab='simple',mix=[];
+try{const s=JSON.parse(localStorage.getItem('ui-baito2-mix2')||'null');if(s){if(Array.isArray(s.rows))mix=s.rows.map(a=>[num(a[0]),num(a[1])]).filter(a=>a[0]&&a[1])}}catch(e){}
+const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function renderRows(){$('rows').innerHTML=mix.length?mix.map(([h,r],i)=>`<div class="drow${h>=4?' o':''}"><span class="n">${i+1}</span><span class="dt">${esc(h)}時間 × ${yen(r)}円 ＝ ${yen(h*r)}円</span><span class="tag">${h>=4?'4時間以上':'4時間未満'}</span><button class="x" type="button" data-i="${i}" aria-label="${i+1}日目を消す">×</button></div>`).join(''):'<p class="hint empty">アルバイトした日を入力して「追加」を押すと、ここに表示されます。</p>'}
+function readRows(){return mix.map(([h,r])=>({h,r,raw:[h,r]}))}
+function setTab(t){tab=t;$('tab-simple').setAttribute('aria-selected',t==='simple');$('tab-mixed').setAttribute('aria-selected',t==='mixed');
+  document.querySelectorAll('.only-simple').forEach(e=>e.hidden=t!=='simple');document.querySelectorAll('.only-mixed').forEach(e=>e.hidden=t!=='mixed');run()}
+
+function runMixed(v){
+  const period=Math.max(1,Math.round(v.period)),rows=readRows();
+  const cnt=rows.length,days=Math.min(cnt,period),rest=period-days;
+  const ro=$('restOut');ro.textContent=`${period}日 − ${cnt}日 ＝ ${rest}日`;
+  ro.parentNode.classList.toggle('warn',cnt>period);ro.parentNode.title=cnt>period?'アルバイト日数が認定期間の日数を超えています':'';
+  let under=0,over=0,incU=0,income=0;const lines=[];
+  rows.forEach((d,i)=>{
+    const o=d.h>=4,b=d.r*d.h;income+=b;
+    if(o)over++;
+    else{under++;incU+=b}
+  });
+  const avg=under?Math.round(incU/under):0,perDay=Math.max(0,v.wage-avg),sumU=perDay*under;
+  const total=sumU+v.daily*rest+v.trans;
+  if(under){
+    lines.push(['4時間未満の日のアルバイト収入の合計',`${under}日分`,yen(incU)+'円']);
+    lines.push(['アルバイトの日額（一定）',`${yen(incU)}円 ÷ ${under}日`,yen(avg)+'円']);
+    lines.push(['アルバイトした日の支給額',`在籍時賃金日額 ${yen(v.wage)}円 − ${yen(avg)}円`,yen(perDay)+'円']);
+    lines.push(['4時間未満の日の分',`${yen(perDay)}円 × ${under}日`,yen(sumU)+'円']);
+  }
+  lines.push(['4時間以上の日',`${over}日 × 0円`,'0円']);
+  lines.push(['アルバイトしていない日の分',`基本手当日額 ${yen(v.daily)}円 × ${rest}日`,yen(v.daily*rest)+'円']);
+  lines.push(['交通費','',yen(v.trans)+'円']);
+  lines.push(['支給額（交通費込み）',`${yen(sumU)} ＋ ${yen(v.daily*rest)} ＋ ${yen(v.trans)}`,yen(total)+'円']);
+  const m=$('mode');m.className='mode';m.textContent=`ミックスの計算（4時間未満 ${under}日・4時間以上 ${over}日）`;
+  return {period,total,income,lines};
+}
+
+function run(){
+  const v={};IDS.forEach(k=>v[k]=num($(k).value));
+  if(tab==='mixed'){const r=runMixed(v);show(v,r.period,r.total,r.income,r.lines);return}
+  const period=Math.max(1,Math.round(v.period)),days=Math.min(Math.round(v.days),period),rest=period-days;
+  const ro=$('restOut');ro.textContent=`${period}日 − ${days}日 ＝ ${rest}日`;
+  ro.parentNode.classList.toggle('warn',Math.round(v.days)>period);
+  ro.parentNode.title=Math.round(v.days)>period?'アルバイト日数が認定期間の日数を超えています':'';
+  const baito=v.rate*v.hrs,over=v.hrs>=4;
+  let perDay,total,lines;
+  if(!over){
+    perDay=Math.max(0,v.wage-baito);
+    const allow=perDay*days+v.daily*rest;total=allow+v.trans;
+    lines=[
+      ['アルバイトの日額',`${yen(v.rate)}円 × ${v.hrs}時間`,yen(baito)+'円'],
+      ['アルバイトした日の支給額',`在籍時賃金日額 ${yen(v.wage)}円 − ${yen(baito)}円`,yen(perDay)+'円'],
+      ['アルバイトした日の分',`${yen(perDay)}円 × ${days}日`,yen(perDay*days)+'円'],
+      ['アルバイトしていない日の分',`基本手当日額 ${yen(v.daily)}円 × ${rest}日`,yen(v.daily*rest)+'円'],
+      ['交通費','',yen(v.trans)+'円'],
+      ['支給額（交通費込み）',`${yen(perDay*days)} ＋ ${yen(v.daily*rest)} ＋ ${yen(v.trans)}`,yen(total)+'円']];
+  }else{
+    perDay=0;total=v.daily*rest+v.trans;
+    lines=[
+      ['アルバイトした日',`1日${v.hrs}時間（4時間以上）× ${days}日`,'0円'],
+      ['アルバイトしていない日の分',`基本手当日額 ${yen(v.daily)}円 × ${rest}日`,yen(v.daily*rest)+'円'],
+      ['交通費','',yen(v.trans)+'円'],
+      ['支給額（交通費込み）',`${yen(v.daily*rest)} ＋ ${yen(v.trans)}`,yen(total)+'円']];
+  }
+  const m=$('mode');m.className='mode'+(over?' over':'');m.textContent=over?'1日4時間以上の計算':'1日4時間未満の計算';
+  show(v,period,total,baito*days,lines);
+}
+function show(v,period,total,income,lines){
+  $('total').innerHTML=yen(total)+'<small>円</small>';
+  const noBaito=v.daily*period+v.trans;
+  $('sub').textContent=`認定期間${period}日・交通費込み。アルバイトなしなら ${yen(noBaito)}円（差 ${total-noBaito>=0?'+':'−'}${yen(Math.abs(total-noBaito))}円）。アルバイト収入 ${yen(income)}円は別に入ります。`;
+  $('f2').innerHTML=lines.map((l,i)=>`<div class="l${i===lines.length-1?' tot':''}${l[3]?' '+l[3]:''}"><div class="t">${l[0]}</div><div class="v">${l[2]}</div><div class="x">${l[1]}</div></div>`).join('');
+  try{const o={};IDS.forEach(k=>o[k]=$(k).value);localStorage.setItem('ui-baito2',JSON.stringify(o));
+    localStorage.setItem('ui-baito2-mix2',JSON.stringify({tab,rows:mix}))}catch(e){}
+}
+$('month').addEventListener('change',()=>{const m=+$('month').value;if(m)$('period').value=MDAYS[m-1];run()});
+$('f').addEventListener('input',run);
+$('f').addEventListener('submit',e=>e.preventDefault());
+$('reset').addEventListener('click',()=>{IDS.forEach(k=>$(k).value=DEF[k]);mix=[];renderRows();run()});
+$('tab-simple').addEventListener('click',()=>setTab('simple'));
+$('tab-mixed').addEventListener('click',()=>setTab('mixed'));
+function addDay(){const h=num($('newh').value),r=num($('newr').value);$('addErr').hidden=!!(h&&r);if(!h||!r)return;mix.push([h,r]);$('newh').value='';renderRows();run();$('newh').focus()}
+$('addRow').addEventListener('click',addDay);
+['newh','newr'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addDay()}}));
+$('rows').addEventListener('click',e=>{const x=e.target.closest('.x');if(!x)return;mix.splice(+x.dataset.i,1);renderRows();run()});
+renderRows();
+setTab(tab);
+}
+</script>
+</body>
+</html>
